@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Elden Ring Tracker
+Comment=Progress map fed by the save file
+Exec=@REPO@/tray/er-tracker-tray
+Icon=@REPO@/tray/icon.svg
+Categories=Game;Utility;
+Terminal=false

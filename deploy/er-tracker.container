@@ -1,0 +1,24 @@
+[Unit]
+Description=Elden Ring tracker
+Requires=er-tracker.socket
+After=er-tracker.socket
+
+[Container]
+ContainerName=er-tracker
+Image=localhost/er-tracker:latest
+Pull=never
+Exec=python3 /app/server/main.py --state /state
+Environment=APPDATA=/save
+# No network at all: systemd owns the listening socket and passes it in.
+Network=none
+Volume=@REPO@:/app:ro
+Volume=@SAVE@:/save/EldenRing:ro
+Volume=@STATE@:/state
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+# For this container only. The alternative is relabelling Steam's files.
+SecurityLabelDisable=true
+
+[Service]
+Restart=on-failure

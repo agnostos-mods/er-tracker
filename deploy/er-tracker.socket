@@ -1,0 +1,6 @@
+[Unit]
+Description=Elden Ring tracker (listening socket)
+
+[Socket]
+# IPv4 only: a home IPv6 address can be reachable from outside the LAN.
+ListenStream=@LISTEN@:@PORT@

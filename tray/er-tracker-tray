@@ -1,0 +1,258 @@
+#!/usr/bin/python3
+"""System tray control for the tracker.
+
+Speaks the StatusNotifierItem and DBusMenu protocols directly through Gio, which
+Fedora already ships for firewalld, so no GUI toolkit has to be installed. Every
+action goes through ./er-tracker; this file only draws the icon and the menu.
+"""
+import os
+import signal
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib
+
+CLI = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "er-tracker")
+BUS_NAME = "io.github.ertracker.Tray"
+POLL_SECONDS = 3
+
+SNI_XML = """<node><interface name="org.kde.StatusNotifierItem">
+<property name="Category" type="s" access="read"/><property name="Id" type="s" access="read"/>
+<property name="Title" type="s" access="read"/><property name="Status" type="s" access="read"/>
+<property name="IconName" type="s" access="read"/><property name="IconPixmap" type="a(iiay)" access="read"/>
+<property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+<property name="ItemIsMenu" type="b" access="read"/><property name="Menu" type="o" access="read"/>
+<method name="Activate"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
+<method name="SecondaryActivate"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
+<method name="ContextMenu"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
+<method name="Scroll"><arg type="i" direction="in"/><arg type="s" direction="in"/></method>
+<signal name="NewIcon"/><signal name="NewToolTip"/></interface></node>"""
+
+MENU_XML = """<node><interface name="com.canonical.dbusmenu">
+<property name="Version" type="u" access="read"/><property name="TextDirection" type="s" access="read"/>
+<property name="Status" type="s" access="read"/><property name="IconThemePath" type="as" access="read"/>
+<method name="GetLayout"><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="as" direction="in"/>
+<arg type="u" direction="out"/><arg type="(ia{sv}av)" direction="out"/></method>
+<method name="GetGroupProperties"><arg type="ai" direction="in"/><arg type="as" direction="in"/>
+<arg type="a(ia{sv})" direction="out"/></method>
+<method name="GetProperty"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="out"/></method>
+<method name="Event"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="in"/><arg type="u" direction="in"/></method>
+<method name="EventGroup"><arg type="a(isvu)" direction="in"/><arg type="ai" direction="out"/></method>
+<method name="AboutToShow"><arg type="i" direction="in"/><arg type="b" direction="out"/></method>
+<method name="AboutToShowGroup"><arg type="ai" direction="in"/><arg type="ai" direction="out"/><arg type="ai" direction="out"/></method>
+<signal name="ItemsPropertiesUpdated"><arg type="a(ia{sv})"/><arg type="a(ias)"/></signal>
+<signal name="LayoutUpdated"><arg type="u"/><arg type="i"/></signal></interface></node>"""
+
+COLOURS = {"running": (0xD8, 0xB4, 0x5A), "stopped": (0x8A, 0x8A, 0x8A), "failed": (0xE0, 0x5A, 0x5A)}
+
+
+def pixmap(rgb, size=32):
+    """A map pin: disc with a hole, running down to a point. ARGB32, antialiased."""
+    out = bytearray()
+    for y in range(size):
+        for x in range(size):
+            hits = 0
+            for sx in range(4):
+                for sy in range(4):
+                    u, v = (x + (sx + .5) / 4) / size - .5, (y + (sy + .5) / 4) / size
+                    r = (u * u + (v - .37) ** 2) ** .5
+                    tail = .5 < v < .96 and abs(u) < .3 * (.96 - v) / .46
+                    hits += (r < .34 or tail) and r > .13
+            out += bytes((hits * 255 // 16, *rgb))
+    return [(size, size, bytes(out))]
+
+
+ICONS = {state: pixmap(rgb) for state, rgb in COLOURS.items()}
+
+
+class Tray:
+    def __init__(self, bus, loop):
+        self.bus, self.loop = bus, loop
+        self.info = {}
+        self.busy = None
+        self.revision = 1
+        self.actions = {}
+        self.refresh()
+
+    # ---------------------------------------------------------------- state
+
+    def refresh(self):
+        text = subprocess.run([CLI, "info"], capture_output=True, text=True).stdout
+        info = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+        if info != self.info:
+            self.info = info
+            self.changed()
+        return GLib.SOURCE_CONTINUE
+
+    def changed(self):
+        self.revision += 1
+        self.emit("/StatusNotifierItem", "org.kde.StatusNotifierItem", "NewIcon", None)
+        self.emit("/StatusNotifierItem", "org.kde.StatusNotifierItem", "NewToolTip", None)
+        self.emit("/Menu", "com.canonical.dbusmenu", "LayoutUpdated",
+                  GLib.Variant("(ui)", (self.revision, 0)))
+
+    def emit(self, path, iface, name, args):
+        self.bus.emit_signal(None, path, iface, name, args)
+
+    @property
+    def state(self):
+        return self.info.get("state", "stopped")
+
+    def status_line(self):
+        if self.busy:
+            return self.busy
+        return {"running": f"Running on port {self.info.get('port')}",
+                "failed": "Failed - see the log"}.get(self.state, "Stopped")
+
+    # -------------------------------------------------------------- actions
+
+    def run(self, *args, busy=None, done=None):
+        """Run a CLI command without blocking the menu; report problems, and `done` or, if True, the output."""
+        if self.busy:
+            return
+        self.busy = busy or "Working..."
+        self.changed()
+        proc = Gio.Subprocess.new([CLI, *args],
+                                  Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
+
+        def finished(p, result):
+            _, out, _ = p.communicate_utf8_finish(result)
+            self.busy = None
+            if not p.get_successful():
+                notify("Elden Ring tracker: " + " ".join(args) + " failed", (out or "").strip()[-400:])
+            elif done and (text := (out or "").strip() if done is True else done):
+                notify("Elden Ring tracker", text)
+            self.info = {}
+            self.refresh()
+        proc.communicate_utf8_async(None, None, finished)
+
+    def quit(self):
+        subprocess.run([CLI, "stop"], capture_output=True)
+        self.loop.quit()
+
+    def menu(self):
+        on, lan = self.state == "running", self.info.get("lan") == "on"
+        auto = self.info.get("autostart") == "on"
+        idle = not self.busy
+        return [
+            (self.status_line(), None, {"enabled": False}),
+            None,
+            ("Open map", lambda: self.run("open"), {"enabled": on and idle}),
+            ("Stop" if on else "Start", lambda: self.run("stop" if on else "start"), {"enabled": idle}),
+            None,
+            ("Allow phones on the home network", lambda: self.run("lan", "off" if lan else "on"),
+             {"check": lan, "enabled": idle}),
+            ("Connect a phone (QR code)", lambda: subprocess.Popen([CLI, "show-link"]), {"enabled": on and lan and idle}),
+            ("Start at login", lambda: self.run("autostart", "off" if auto else "on"),
+             {"check": auto, "enabled": idle}),
+            None,
+            ("Change the save folder...",
+             lambda: self.run("choose-save", busy="Changing the save folder...", done=True), {"enabled": idle}),
+            *([("Back to the normal save folder", lambda: self.run("save", "normal", done=True), {"enabled": idle})]
+              if self.info.get("saves") == "other" else []),
+            ("Update map data (after a game patch)",
+             lambda: self.run("extract", busy="Reading the game files...", done="Map data updated."),
+             {"enabled": idle}),
+            ("Show log", lambda: subprocess.Popen([CLI, "show-log"]), {}),
+            None,
+            ("Quit (stops the tracker)", self.quit, {}),
+        ]
+
+    # ----------------------------------------------------------------- dbus
+
+    def items(self):
+        out = []
+        self.actions = {}
+        for i, entry in enumerate(self.menu(), 1):
+            if entry is None:
+                out.append((i, {"type": GLib.Variant("s", "separator")}))
+                continue
+            label, action, opts = entry
+            props = {"label": GLib.Variant("s", label), "enabled": GLib.Variant("b", opts.get("enabled", True)),
+                     "visible": GLib.Variant("b", True)}
+            if "check" in opts:
+                props["toggle-type"] = GLib.Variant("s", "checkmark")
+                props["toggle-state"] = GLib.Variant("i", int(opts["check"]))
+            if action and opts.get("enabled", True):
+                self.actions[i] = action
+            out.append((i, props))
+        return out
+
+    def menu_call(self, _bus, _sender, _path, _iface, method, params, inv):
+        args = params.unpack()
+        if method == "GetLayout":
+            kids = [] if args[0] else [GLib.Variant("(ia{sv}av)", (i, p, [])) for i, p in self.items()]
+            root = {} if args[0] else {"children-display": GLib.Variant("s", "submenu")}
+            inv.return_value(GLib.Variant("(u(ia{sv}av))", (self.revision, (args[0], root, kids))))
+        elif method == "GetGroupProperties":
+            inv.return_value(GLib.Variant("(a(ia{sv}))", ([x for x in self.items() if not args[0] or x[0] in args[0]],)))
+        elif method == "GetProperty":
+            value = dict(self.items()).get(args[0], {}).get(args[1], GLib.Variant("s", ""))
+            inv.return_value(GLib.Variant("(v)", (value,)))
+        elif method in ("Event", "EventGroup"):
+            events = [args] if method == "Event" else args[0]
+            inv.return_value(None if method == "Event" else GLib.Variant("(ai)", ([],)))
+            for item, kind, *_ in events:
+                if kind == "clicked" and item in self.actions:
+                    self.actions[item]()
+        elif method == "AboutToShow":
+            inv.return_value(GLib.Variant("(b)", (False,)))
+        else:
+            inv.return_value(GLib.Variant("(aiai)", ([], [])))
+
+    def menu_prop(self, _bus, _sender, _path, _iface, name):
+        return {"Version": GLib.Variant("u", 3), "TextDirection": GLib.Variant("s", "ltr"),
+                "Status": GLib.Variant("s", "normal"), "IconThemePath": GLib.Variant("as", [])}[name]
+
+    def item_call(self, _bus, _sender, _path, _iface, method, _params, inv):
+        inv.return_value(None)
+        if method == "Activate":
+            self.run("open" if self.state == "running" else "start")
+
+    def item_prop(self, _bus, _sender, _path, _iface, name):
+        icon = ICONS.get(self.state, ICONS["stopped"])
+        return {
+            "Category": GLib.Variant("s", "ApplicationStatus"), "Id": GLib.Variant("s", "er-tracker"),
+            "Title": GLib.Variant("s", "Elden Ring tracker"), "Status": GLib.Variant("s", "Active"),
+            "IconName": GLib.Variant("s", ""), "IconPixmap": GLib.Variant("a(iiay)", icon),
+            "ToolTip": GLib.Variant("(sa(iiay)ss)", ("", [], "Elden Ring tracker", self.status_line())),
+            "ItemIsMenu": GLib.Variant("b", False), "Menu": GLib.Variant("o", "/Menu"),
+        }[name]
+
+
+def notify(title, body):
+    try:
+        subprocess.Popen(["notify-send", "-a", "Elden Ring tracker", title, body])
+    except OSError:
+        print(title, body, file=sys.stderr)
+
+
+def main():
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    # 4 = DBUS_NAME_FLAG_DO_NOT_QUEUE; 1 = we are the owner now.
+    got = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                        GLib.Variant("(su)", (BUS_NAME, 4)), None, 0, -1, None).unpack()[0]
+    if got != 1:                          # already in the tray: launching again opens the map
+        sys.exit(subprocess.run([CLI, "open"]).returncode)
+
+    loop = GLib.MainLoop()
+    tray = Tray(bus, loop)
+    bus.register_object("/StatusNotifierItem", Gio.DBusNodeInfo.new_for_xml(SNI_XML).interfaces[0],
+                        tray.item_call, tray.item_prop, None)
+    bus.register_object("/Menu", Gio.DBusNodeInfo.new_for_xml(MENU_XML).interfaces[0],
+                        tray.menu_call, tray.menu_prop, None)
+
+    def register(*_):                     # also runs again whenever Plasma restarts
+        bus.call("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher",
+                 "RegisterStatusNotifierItem", GLib.Variant("(s)", (bus.get_unique_name(),)), None, 0, -1, None, None)
+    Gio.bus_watch_name(Gio.BusType.SESSION, "org.kde.StatusNotifierWatcher", 0, register, None)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, tray.quit)
+    GLib.timeout_add_seconds(POLL_SECONDS, tray.refresh)
+    if tray.state != "running":
+        tray.run("start", busy="Starting...")
+    loop.run()
+
+
+main()

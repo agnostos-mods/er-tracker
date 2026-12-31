@@ -1,0 +1,17 @@
+# Made from your own copy of the game by ./er-tracker extract. These are assets and texts
+# of FromSoftware / Bandai Namco: never commit them.
+web/tiles/
+web/icons/*
+!web/icons/categories/
+cache/
+data/markers.json
+data/legacy-conv.json
+data/items.json
+data/characters.json
+
+# Access key and check marks when run outside the container
+state/
+
+__pycache__/
+.idea/
+.vscode/

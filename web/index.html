@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elden Ring Tracker</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/map.css">
+<script type="module" src="js/main.js"></script>
+
+<body>
+<nav>
+  <header>
+    <h1>Elden Ring</h1> <small>tracker</small>
+    <button id="hide-sidebar" title="Hide the sidebar">«</button>
+  </header>
+
+  <details id="panel-character" open>
+    <summary>Character</summary>
+    <div class="split"><strong id="name">—</strong><span id="live">offline</span></div>
+    <div id="about"></div>
+    <div id="stats"></div>
+    <div id="place"></div>
+    <div id="saves">
+      <label>Save file <select id="save-file" disabled></select></label>
+      <label>Character <select id="save-character" disabled></select></label>
+    </div>
+  </details>
+
+  <details id="panel-progress" open>
+    <summary>Progress</summary>
+    <div class="split"><span>On this map</span><span id="progress-text"></span></div>
+    <div class="bar large"><i id="progress-bar"></i></div>
+  </details>
+
+  <details id="panel-search" open>
+    <summary>Search</summary>
+    <input id="search" type="search" placeholder="Name, reward or loot" autocomplete="off" spellcheck="false">
+    <div id="hits" hidden></div>
+  </details>
+
+  <details id="panel-map" open>
+    <summary>Map</summary>
+    <div id="layers"></div>
+  </details>
+
+  <details id="panel-categories" open>
+    <summary>Categories</summary>
+    <button id="all-categories">none</button>
+    <div id="category-list"></div>
+  </details>
+
+  <details id="panel-options" open>
+    <summary>Options</summary>
+    <label><input type="checkbox" id="hide-found"> Hide found</label>
+    <label class="inner"><input type="checkbox" id="keep-graces"> Always show Sites of Grace</label>
+    <label><input type="checkbox" id="group-caves"> Cave contents at the entrance</label>
+    <label><input type="checkbox" id="show-labels"> Show labels when zoomed</label>
+    <label><input type="checkbox" id="show-icons"> Use symbols instead of dots</label>
+  </details>
+
+  <footer id="foot"></footer>
+</nav>
+
+<main>
+  <canvas id="map"></canvas>
+  <button id="show-sidebar" title="Show the sidebar">»</button>
+  <div id="controls">
+    <button id="zoom-in" title="Zoom in">+</button>
+    <button id="zoom-out" title="Zoom out">−</button>
+    <button id="whole-map" title="Show the whole map">⤢</button>
+    <button id="to-player" title="Follow your character, as of the last save">◎</button>
+    <button id="caves"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 17V10a7 7 0 0 1 14 0v7M8 17v-5a2 2 0 0 1 4 0v5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  </div>
+  <div id="tooltip" hidden></div>
+  <article id="popup" hidden></article>
+  <div id="toasts" role="status"></div>
+</main>

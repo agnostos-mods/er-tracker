@@ -1,0 +1,20 @@
+{
+  "_source": "Flag numbers and state names: soulsmods Elden Ring Event Flag Reference (free to use for any purpose). Wording is our own.",
+  "characters": [
+    {"names": ["Patches"], "base": 3680, "states": {"3685": "Not dealt with yet: he waits in Murkwater Cave", "3686": "Waiting by his chest trap in Murkwater Cave", "3687": "Waiting to meet you again at the lake in Liurnia", "3688": "On Mt. Gelmir, close to a cliff edge", "3693": "On Mt. Gelmir, after kicking you off the cliff", "3689": "At the Volcano Manor", "3690": "Has a gift for you to take to Tanith", "3691": "Back to robbing people", "3692": "Runs his last shop"}},
+    {"names": ["Boc the Seamster", "Demi-Human Boc"], "base": 3940, "states": {"3945": "Not helped yet", "3946": "Lying hurt in the cave", "3947": "Works for you as a seamster"}},
+    {"names": ["War Counselor Iji"], "base": 3760, "states": {"3765": "At his usual place", "3766": "Knows you have joined Ranni", "3767": "After Radahn's defeat"}},
+    {"names": ["Latenna the Albinauric"], "base": 4100, "states": {"4105": "At her first place", "4106": "Reached the land of the Haligtree", "4107": "Her story is finished"}},
+    {"names": ["Tanith, Volcano Manor Proprietress"], "base": 3100, "states": {"3105": "Receives guests at the Volcano Manor", "3106": "Has given you a contract", "3107": "Allows you to see her lord", "3108": "After Rykard's defeat", "3109": "At Rykard's remains", "3110": "Gone"}},
+    {"names": ["White Mask Varré"], "base": 3180, "states": {"3185": "At his first place", "3186": "You have reached Stormveil", "3187": "You have been to the Roundtable Hold", "3188": "You have met the Two Fingers", "3189": "You have won his invasions", "3190": "You have finished his last test", "3191": "You have a Great Rune", "3192": "In Mohgwyn Palace, as an opponent", "3193": "Beaten in Mohgwyn Palace"}},
+    {"names": ["Gatekeeper Gostoc"], "base": 3260, "states": {"3265": "At the Stormveil gate", "3266": "Following you around Stormveil", "3267": "Following you around Stormveil", "3268": "Done following you around Stormveil", "3269": "After Godrick's defeat"}},
+    {"names": ["Rya the Scout", "Zorayas the Scout"], "base": 3420, "states": {"3425": "Not helped yet", "3426": "Has invited you to the Volcano Manor", "3427": "At the Volcano Manor", "3428": "Has noticed something strange at the manor", "3429": "In the prison below the manor", "3430": "Has lost her memory", "3431": "Gone"}},
+    {"names": ["Knight Diallos", "Potentate Diallos"], "base": 3440, "states": {"3445": "Looking for his servant", "3446": "Has found his servant dead", "3447": "Has been invited to the Volcano Manor", "3448": "At the Volcano Manor", "3449": "About to leave the Volcano Manor", "3450": "Looking after the jars in Jarburg"}},
+    {"names": ["Sorceress Sellen"], "base": 3460, "states": {"3465": "At her first place", "3466": "Being brought back with her primal glintstone", "3467": "Her fight with Jerren is due", "3468": "Back at the academy", "3469": "Transformed"}},
+    {"names": ["Yura, Hunter of Bloody Fingers"], "base": 3620, "states": {"3626": "At his first place", "3625": "After Nerijus' defeat", "3627": "After another Bloody Finger's defeat", "3630": "Defeated by Eleonora", "3631": "Taken over by someone else"}},
+    {"names": ["D, Hunter of the Dead"], "base": 4040, "states": {"4045": "Near Summonwater Village", "4046": "After the boss of Summonwater Village", "4047": "At the Roundtable Hold", "4048": "Murdered"}},
+    {"names": ["Roderika, Spirit Tuner", "Roderika"], "base": 3700, "states": {"3705": "At Stormhill Shack", "3707": "At the Roundtable Hold", "3708": "Has become a spirit tuner", "3709": "After the Erdtree burned"}},
+    {"names": ["Recusant Bernahl", "Knight Bernahl"], "base": 3880, "states": {"3885": "At his first place", "3886": "At the Volcano Manor", "3887": "Has left the Volcano Manor", "3888": "Gone"}},
+    {"names": ["Blackguard", "Blackguard Big Boggart"], "base": 4140, "states": {"4145": "At his first place", "4146": "Moved on, sells crab", "4147": "Killed by the Dung Eater"}}
+  ]
+}
