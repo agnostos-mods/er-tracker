@@ -1,2 +1,4 @@
 * text=auto
 *.png binary
+# Not part of what `git archive` hands out, and so of no copy of this repository.
+.github export-ignore

@@ -162,8 +162,7 @@ function where(m) {
     if (Math.abs(near.dh) >= 5) lines.push(`${Math.abs(near.dh)} m ${near.dh > 0 ? 'higher' : 'lower'} than the grace`);
   }
   return [...lines, m.drop && 'Does not come back once beaten.',
-    m.gate && 'The arena itself is not on the map. This is where you enter it.',
-    m.centre && 'This is the centre of the area it reveals. The pickup itself is elsewhere in that area.'];
+    m.gate && 'The arena itself is not on the map. This is where you enter it.'];
 }
 
 /**
@@ -184,7 +183,7 @@ function elsewhere(m) {
 function wikiPages(m) {
   if (m.cat === 'grace') return ['Sites of Grace'];
   if (m.cat === 'scarab') return ['Teardrop Scarab'];
-  if (m.cat === 'landmark' || m.centre || m.name === 'Strong enemy' || m.name.startsWith('Boss arena')) return [];
+  if (m.cat === 'landmark' || m.name === 'Strong enemy' || m.name.startsWith('Boss arena')) return [];
   return m.cat === 'boss' ? m.name.split(' / ') : [m.name];
 }
 

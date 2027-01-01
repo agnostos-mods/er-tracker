@@ -8,6 +8,7 @@ import unittest
 from fake_save import ROOT
 
 from saves import by_last_use, list_saves
+from sharing import open_shared
 
 ID = "76561190000000000"
 
@@ -54,6 +55,19 @@ class Folders(unittest.TestCase):
         self.assertEqual(first("ER0000.sl2", 2500), "ER0000.sl2")
         self.assertEqual(first("ER0000.sl2", 1500), "Modded.sl2")           # played since
         self.assertEqual(first("backup/ER0000.sl2", 4000), "backup/ER0000.sl2")
+
+    def test_the_game_can_do_anything_with_a_save_that_is_being_read(self):
+        path = os.path.join(self.tmp, "Zoë", "ER0000.sl2")
+        put(path, magic=b"old", size=3)
+        with open_shared(path) as f:
+            with open(path, "r+b") as game:
+                game.write(b"new")
+            os.replace(path, path + ".bak")
+            put(path, magic=b"next", size=4)
+            os.remove(path + ".bak")
+            self.assertEqual(f.read(), b"new")
+        with self.assertRaises(FileNotFoundError):
+            open_shared(path + ".bak")
 
     @unittest.skipIf(os.name == "nt", "the launcher is for Linux")
     def test_the_launcher_changes_the_folder_and_finds_the_way_back(self):

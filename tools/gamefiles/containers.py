@@ -4,10 +4,9 @@ import struct
 import zlib
 from typing import NamedTuple
 
-import zstandard
 from PIL import Image
 
-from . import oodle, wide_text
+from . import cipher, oodle, wide_text
 
 
 def unpack(data):
@@ -20,7 +19,7 @@ def unpack(data):
     if method == b"KRAK":
         return oodle.decompress(body, size)
     if method == b"ZSTD":
-        return zstandard.ZstdDecompressor().decompressobj().decompress(body)
+        return cipher.unpack_zstd(body)
     if method == b"DFLT":
         return zlib.decompress(body)
     raise ValueError(f"unknown DCX compression {method!r}")

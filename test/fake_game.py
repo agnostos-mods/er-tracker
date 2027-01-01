@@ -2,6 +2,7 @@
 
 All content is random or invented; the archives are encrypted with keys made on the spot.
 """
+import base64
 import io
 import os
 import random
@@ -11,6 +12,7 @@ import zlib
 import zstandard
 from Crypto.Cipher import AES
 from Crypto.PublicKey import RSA
+from Crypto.Util.asn1 import DerSequence
 
 from gamefiles import params as tables
 from gamefiles.archives import path_hash
@@ -176,8 +178,9 @@ def make_key():
 
 
 def public(key):
-    out = io.BytesIO(key.public_key().export_key("PEM"))
-    return out.getvalue().decode()
+    """In the form of the real ones (PKCS #1)."""
+    text = base64.encodebytes(DerSequence([key.n, key.e]).encode()).decode()
+    return f"-----BEGIN RSA PUBLIC KEY-----\n{text}-----END RSA PUBLIC KEY-----"
 
 
 def random_rows(layout, ids, rng, **fixed):

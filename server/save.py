@@ -6,12 +6,16 @@ EldenRingSaveCopier (MIT); links in NOTICE.txt next to this file.
 """
 import hashlib
 import math
+import os
 import struct
 import time
 
+from sharing import open_shared
+
 SLOTS = 10                          # entries 0-9 are the characters, entry 10 lists them
 FLAG_BYTES = 0x1BF99F
-TRIES, PAUSE = 12, 0.1              # the game takes a moment to write the file
+# The game takes a moment to write the file. On Windows reading can disturb it, so try less often.
+TRIES, PAUSE = 12, 0.25 if os.name == "nt" else 0.1
 ATTRIBUTES = ("vigor", "mind", "endurance", "strength", "dexterity", "intelligence", "faith", "arcane")
 
 
@@ -169,8 +173,9 @@ def read_save(path, table):
     """
     for left in reversed(range(TRIES)):
         try:
-            with open(path, "rb") as f:
-                parts = read_parts(f.read())
+            with open_shared(path) as f:
+                content = f.read()
+            parts = read_parts(content)
             if not parts[SLOTS][1]:
                 raise BadSave("the list of characters is damaged")
             profiles = read_profiles(parts[SLOTS][0])

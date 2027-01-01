@@ -1,18 +1,65 @@
 # er-tracker
 
-Offline Elden Ring progress map for Linux/Proton: graces, bosses, items, invaders and
+Offline Elden Ring progress map for Windows 11 and Linux/Proton: graces, bosses, items, invaders and
 characters, ticked off from the save file and viewable on a phone.
 
 ```
-game --writes--> save file --read-only--> container, no network --> systemd socket :8099
-                                                                       |- this PC: no key
-                                                                       '- phone: key once, then cookie
+game --writes--> save file --read-only--> tracker :8099
+                                             |- this PC: no key
+                                             '- phone: key once, then cookie
 ```
 
-It only reads the save file and never looks at the game process. The container has its
-own process namespace, so it could not see the game even if it tried.
+It only reads the save file, never changes it, and never looks at the game process. The map
+is made on your PC from your own copy of the game.
 
-## Set up
+## Windows 11 (test version)
+
+> **Not yet tried with the real game on Windows.** Automatic tests pass on Windows, and its
+> parts were tried one by one with a made-up game under Wine. Still open:
+>
+> - reading the map data from a real installation
+> - following the save while the game runs. The tracker only reads the save, and only once it
+>   has not changed for a moment. Still, **make a copy of `%APPDATA%\EldenRing` first.**
+> - whether Smart App Control blocks a part of it (see below)
+> - the icon on a real taskbar, and phone access through the Windows firewall
+>
+> Did it work, or not? Both are worth a message under "Issues". If reading the map data failed, add
+> `cache\extract.log` from the tracker's folder. "Show log" opens another file, with your Windows user name,
+> Steam ID and the key for phones in it: remove those first.
+
+For Elden Ring from Steam. Nothing to install, no administrator rights.
+
+1. Download `er-tracker-windows.zip` under [Releases](../../releases) and unpack all of it into a
+   folder of your own, not under `Program Files`.
+2. Open **Elden Ring Tracker.exe**. Its icon, a map pin, appears next to the clock, perhaps behind
+   the small arrow.
+3. Say OK to reading the map data. It takes a few minutes, once.
+4. Click the icon to open the map. A right click shows the menu: stop, phones, start at login, save
+   folder, map data, log.
+
+**After a game patch:** "Update map data" in the menu. **A new version of the tracker:** quit it, unpack
+the new ZIP into a new folder, read the map data again and delete the old folder. Settings and check
+marks stay; "Start at login" has to be switched on again.
+
+**Removing it:** switch off "Start at login", quit, and delete the folder and `%LOCALAPPDATA%\er-tracker`.
+
+**If Windows refuses something:** "Elden Ring Tracker.exe" is the signed `pythonw.exe` of the Python
+Software Foundation under another name, so Windows may call it Python. One part has no signature:
+Pillow, which makes the pictures when the map data is read. Smart App Control, where it is switched
+on, may block it; the tracker then says so. Windows has no exception for single programs there. It
+is your decision whether the map is worth switching it off for.
+
+**Phones** have no access until you allow it in the menu. Windows then asks whether Python may be
+reached from the network: allow private networks only.
+
+**The network:** the tracker contacts nobody. On Linux it runs in a container without any network, so it
+could not even if it tried. Windows offers nothing that simple, so there you rely on the code:
+it only answers on its own port, and the page is forbidden to load anything from elsewhere.
+
+## Linux
+
+The server runs in a container without network and with its own process namespace: it could
+neither contact anybody nor see the game, even if it tried. A systemd socket passes the port in.
 
 Needs Podman with Quadlet support, systemd, `curl`, Python with PyGObject for the tray icon, and a desktop that
 shows tray icons (made for KDE Plasma; the dialogs use `kdialog`). Developed on Fedora with
@@ -27,7 +74,7 @@ git clone https://github.com/agnostos-mods/er-tracker.git && cd er-tracker
 
 Game on another drive: `ER_STEAMAPPS=/path/to/steamapps` before `extract` and `install`.
 
-## Commands
+### Commands
 
 | | |
 |---|---|
@@ -42,7 +89,7 @@ Game on another drive: `ER_STEAMAPPS=/path/to/steamapps` before `extract` and `i
 tray; quitting it stops the server. Settings live in `~/.config/er-tracker.conf`.
 
 Overrides, remembered by `install`: `ER_STEAMAPPS`, `ER_GAME_DIR`, `ER_SAVE_DIR`, `ER_MAP_PORT`.
-Tests: `python3 -m unittest discover -s test -p 'test_[ms]*.py'` for the server, and everything with
+Tests: `python3 -m unittest discover -s test -p 'test_[mst]*.py'` for the server, and everything with
 `podman run --rm --network=none -v "$PWD:/app:ro" --security-opt=label=disable -w /app localhost/er-tracker:latest /opt/venv/bin/python -m unittest discover test`.
 
 ## Modded play
@@ -51,8 +98,8 @@ Saves are recognised by content, not by name, up to three folders deep.
 
 - **Separate save next to the normal one** (me3: `savefile = "Modded.sl2"` in the profile): nothing to
   set up. Pick it under "Save file" in the sidebar.
-- **Separate folder** (another Proton prefix, for example): "Change the save folder..." in the tray, or
-  `./er-tracker save <folder>`. "Back to the normal save folder" undoes it.
+- **Separate folder** (another Proton prefix, for example): "Change the save folder..." in the tray, or on
+  Linux `./er-tracker save <folder>`. "Back to the normal save folder" undoes it.
 
 At start the map opens the save that was played or picked last. Copies in subfolders only open when picked.
 Item places come from the unmodded game. Manual check marks are shared by all saves and characters.
@@ -71,7 +118,7 @@ Item places come from the unmodded game. Manual check marks are shared by all sa
 | layout and colours | `web/css/theme.css`, `web/css/map.css` |
 | texts | where they are shown: `web/index.html`, `web/js/popup.js`, `web/js/sidebar.js` |
 
-After a change in `server/`: `systemctl --user restart er-tracker`.
+After a change in `server/`: `systemctl --user restart er-tracker`, on Windows stop and start it in the menu.
 
 ## Limits
 

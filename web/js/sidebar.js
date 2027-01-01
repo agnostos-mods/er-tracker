@@ -192,7 +192,7 @@ export function showCharacter() {
   $('about').textContent = c ? [`Level ${c.level}`, `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`,
     c.deaths !== null && `${c.deaths} ${c.deaths === 1 ? 'death' : 'deaths'}`].filter(Boolean).join(' · ') : '';
   $('stats').replaceChildren(...(c?.stats ? Object.entries(STATS).map(([short, name]) => h('div', { title: name }, h('b', {}, c.stats[name]), short)) : []));
-  $('foot').textContent = !data.markers.length || !data.tiles ? 'No map data for this version yet: run ./er-tracker extract'
+  $('foot').textContent = !data.markers.length || !data.tiles ? 'No map data for this version yet: choose "Update map data" in the tray menu'
     : `${data.markers.length} markers`;
   showAge();
 }

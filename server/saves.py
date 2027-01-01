@@ -4,6 +4,8 @@ import os
 import re
 from typing import NamedTuple
 
+from sharing import open_shared
+
 DEPTH = 3                           # <root>/<Steam id>/<folder>/<file>
 SMALLEST = 10 * 0x280000            # ten characters
 ACCOUNT = re.compile(r"\d{17}")
@@ -19,7 +21,7 @@ class SaveFile(NamedTuple):
 def is_save(path, size):
     if size < SMALLEST or path.lower().endswith(".bak"):
         return False
-    with open(path, "rb") as f:
+    with open_shared(path) as f:
         return f.read(4) == b"BND4"
 
 

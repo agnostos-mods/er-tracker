@@ -14,6 +14,7 @@ async function start() {
   data.tiles = tiles;
   data.symbols = symbols?.icons || {};
   data.dungeons = world?.dungeons || {};
+  data.apart = world?.apart || [];
   data.markers = (world?.markers || []).filter((m) => m.px != null && m.cat in CATS);
   for (const m of data.markers) data.byId.set(m.id, m);
   loadView();

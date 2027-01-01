@@ -5,7 +5,7 @@ import unittest
 
 from fake_save import ROOT
 
-from markers import assemble
+from markers import assemble, places_apart
 
 
 def at(id_, cat, px, py=0, h=0, where="m60_42_36", **more):
@@ -29,11 +29,22 @@ class Markers(unittest.TestCase):
         near = assemble(graces, [at("i", "misc", 110, 100, where="m30_02_00_00")])[0][2]["near"]
         self.assertEqual((near["id"], near["inside"]), ("Catacombs", True))
 
-    def test_a_map_fragment_moves_to_its_pickup_or_says_it_is_only_a_centre(self):
-        a, b = assemble([at("f1", "fragment", 5000, flag=62010), at("f2", "fragment", 5000, flag=62011)],
+    def test_a_map_fragment_moves_to_its_pickup_and_is_left_out_without_one(self):
+        (a,) = assemble([at("f1", "fragment", 5000, flag=62010), at("f2", "fragment", 5000, flag=62011)],
                         [at("map", "misc", 10, 20, 3, flag=62010)])[0]      # the pickup is not listed twice
-        self.assertEqual((a["id"], a["px"], a["py"], a["name"], "centre" in a), ("f1", 10, 20, "map", False))
-        self.assertEqual((b["id"], b["centre"]), ("f2", True))
+        self.assertEqual((a["id"], a["px"], a["py"], a["name"]), ("f1", 10, 20, "map"))
+
+    def test_an_unnamed_landmark_far_from_everything_is_left_out(self):
+        markers = assemble([at("g", "grace", 1000, 1000), at("near", "landmark", 1300, 1000), at("church", "poi", 50, 5000),
+                            at("far", "landmark", 50, 9000), at("also far", "landmark", 60, 9000),
+                            {**at("below", "landmark", 1000, 1000), "master": "M01"}], [])[0]
+        self.assertEqual(ids(markers), ["g", "near", "church"])      # a named place may be alone
+
+    def test_the_roundtable_hold_gets_a_circle_around_all_that_is_in_it(self):
+        inside = [at("g", "grace", 100, 100, where="m11_10_00"), at("i", "misc", 160, 180, where="m11_10_00_00")]
+        circle, = places_apart([*inside, at("else", "misc", 900, 900)])
+        self.assertEqual((circle["name"], circle["px"], circle["py"], circle["r"]), ("Roundtable Hold", 130, 140, 50))
+        self.assertEqual(places_apart([at("else", "misc", 900, 900)]), [])
 
     def test_dungeon_contents_know_their_entrance(self):
         markers, dungeons, _ = assemble([

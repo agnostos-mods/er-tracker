@@ -10,7 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "tools")]
 
 import fake_game as fake
-from gamefiles import archives, containers, maps, params, texts, tiles
+from Crypto.Cipher import AES
+from Crypto.PublicKey import RSA
+from gamefiles import archives, cipher, containers, maps, params, texts, tiles
 
 
 class Containers(unittest.TestCase):
@@ -28,6 +30,25 @@ class Containers(unittest.TestCase):
 
     def test_textures(self):
         self.assertEqual(containers.textures(fake.tpf({"A": b"x" * 10, "Bb": b"yz"})), {"A": b"x" * 10, "Bb": b"yz"})
+
+
+class Decryption(unittest.TestCase):
+    """On Windows this is done without the packages that it is compared with here."""
+
+    def test_aes(self):
+        rng = fake.new_rng()
+        for size in (0, 16, 160000):
+            key, start, data = rng.randbytes(16), rng.randbytes(16), rng.randbytes(size)
+            self.assertEqual(cipher.aes_ecb(key, AES.new(key, AES.MODE_ECB).encrypt(data)), data)
+            key *= 2
+            self.assertEqual(cipher.aes_cbc(key, start, AES.new(key, AES.MODE_CBC, start).encrypt(data)), data)
+        with self.assertRaises(ValueError):
+            cipher.aes_ecb(key, b"short")
+
+    def test_public_keys(self):
+        for pem in archives.PUBLIC_KEYS.values():
+            key = RSA.import_key(pem)
+            self.assertEqual(cipher.public_numbers(pem), (key.e, key.n))
 
 
 class Parameters(unittest.TestCase):

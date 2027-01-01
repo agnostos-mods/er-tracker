@@ -14,6 +14,9 @@ list of them for the load screen, and a copy of the game's rules. Nothing is enc
 - **Half-written files.** The game takes a moment to write, and the size never changes.
   Only the checksums tell a finished file from an unfinished one, so when one is wrong,
   `server/save.py` waits a little and reads again.
+- **Out of the game's way.** On Windows, an open file can keep another program from writing it.
+  `server/sharing.py` allows everything meanwhile, and there the save is read only after it has
+  not changed for a moment.
 - **No fixed places.** Several lists inside a character vary in length, so the event flags
   move around from save to save. The reader steps over every part in order and stops when
   something is not as expected: an impossible length, no face data where it belongs, flags
@@ -68,6 +71,14 @@ It listens on one port, answers this PC, and other devices only with the access 
 browser never learns paths or the Steam id. In the container the server has no network of
 its own: systemd passes in the one open socket.
 
+## The ZIP for Windows
+
+`windows/package/build.py` puts it together from the official Python, Pillow and this
+repository. Windows 11 may refuse programs without a signature (Smart App Control), so there are
+as few as possible: "Elden Ring Tracker.exe" is Python's own signed `pythonw.exe` under another
+name, decryption comes from Windows itself, and Zstandard from Python. Only Pillow remains. It is
+needed for reading the map data, not for the map.
+
 ## Layout
 
 ```
@@ -79,6 +90,7 @@ server/
   tracker.py            follows the save, keeps the check marks, informs open pages
   saves.py              finds the save files
   save.py               save -> characters, event flags, position; tolerates half-written files
+  sharing.py            opens the save without hindering the game
   markers.py            joins the generated files, groups caves, merges characters
   access.py             access key, Host and cross-site checks
 web/                    plain JavaScript modules, nothing to build
@@ -104,7 +116,14 @@ tools/                  run in this order by ./er-tracker extract
   categories.py         item id -> category
   worldmap.py           coordinates in a map -> pixel on the big map
   common.py             what the scripts above share
-  gamefiles/            readers for archives, bundles, tables, texts, maps, tiles
+  gamefiles/            readers for archives, bundles, tables, texts, maps, tiles; decryption
+windows/                Windows only
+  find.py               the game, through Steam's own files, and the save folder
+  extract.py            runs the steps above; the same as in ./er-tracker, which a test checks
+  tray.py               icon and menu; the server starts after the icon and ends with it
+  control.py            what the menu entries do; settings in %LOCALAPPDATA%\er-tracker
+  winapi.py             the calls into Windows itself
+  package/              makes the ZIP: build.py, check.py, and what starts the tray
 icons-src/              draws the symbols made for this project
 data/
   eventflag_bst.txt     flag block -> group table

@@ -9,9 +9,7 @@ import os
 import struct
 from typing import NamedTuple
 
-from Crypto.Cipher import AES
-from Crypto.PublicKey import RSA
-
+from .cipher import aes_ecb, public_numbers
 from .keys import PUBLIC_KEYS
 
 BUCKET = struct.Struct("<II")               # number of files, where their records start
@@ -41,9 +39,9 @@ def path_hash(path):
 
 def decrypt_index(data, public_key):
     """Undo the RSA encryption: every block of the key's length holds one byte less."""
-    key = RSA.import_key(public_key)
-    block = key.size_in_bytes()
-    return b"".join(pow(int.from_bytes(data[i:i + block], "big"), key.e, key.n).to_bytes(block - 1, "big")
+    e, n = public_numbers(public_key)
+    block = (n.bit_length() + 7) // 8
+    return b"".join(pow(int.from_bytes(data[i:i + block], "big"), e, n).to_bytes(block - 1, "big")
                     for i in range(0, len(data), block))
 
 
@@ -115,11 +113,10 @@ class Archives:
         if entry.key_at:
             index = self._index[entry.archive]
             key, count = struct.unpack_from("<16sI", index, entry.key_at)
-            cipher = AES.new(key, AES.MODE_ECB)
             for i in range(count):
                 start, end = RANGE.unpack_from(index, entry.key_at + 20 + i * RANGE.size)
                 if 0 <= start < end:
-                    data[start:end] = cipher.decrypt(bytes(data[start:end]))
+                    data[start:end] = aes_ecb(key, bytes(data[start:end]))
         return bytes(data[:entry.size])
 
     def close(self):

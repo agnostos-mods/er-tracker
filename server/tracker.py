@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 
-from markers import assemble
+from markers import assemble, places_apart
 from save import BadSave, read_save
 from saves import by_last_use, list_saves
 
@@ -16,7 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from worldmap import WorldMap       # noqa: E402  the one place that knows how positions become pixels
 
-SETTLE = 0.35                       # seconds between noticing a change and reading the file
+WINDOWS = os.name == "nt"
+SETTLE = 1.5 if WINDOWS else 0.35   # seconds between noticing a change and reading the file
 BACKLOG = 50                        # messages a page may be behind before it has to reconnect
 
 
@@ -57,7 +58,7 @@ class World:
         # A marker can have several flags: Leyndell exists before and after it burns, and five of
         # its graces twice, in the same place. Any of the flags means the player has been there.
         self.flags = [(m["id"], m.get("flags") or [m["flag"]]) for m in self.markers if m.get("flags") or m.get("flag")]
-        self.markers_json = encode({"markers": self.markers, "dungeons": self.dungeons})
+        self.markers_json = encode({"markers": self.markers, "dungeons": self.dungeons, "apart": places_apart(self.markers)})
         self.texts_json = encode(items.get("texts", {}))
 
     def found(self, flags):
@@ -191,6 +192,8 @@ class Tracker:
             return
         self.seen = stamp
         time.sleep(SETTLE)
+        if WINDOWS and os.stat(path).st_mtime != stamp:
+            return                          # still being written: the next look waits again, see sharing.py
         stamp, characters = self.read(path)
         with self.lock:
             if path == self.path:           # else another save was picked in the meantime

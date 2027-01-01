@@ -4,9 +4,20 @@ import { CATS } from './categories.js';
 import { $, h, several } from './dom.js';
 import { TileMap } from './map.js';
 import { counts, data, isFound, isPlace, now, picked, storeView, view, visibleMarkers } from './state.js';
-import { drawCave, drawMarker, drawNumber, FONT, pictureOf, sizeOf, whenLoaded, write } from './symbols.js';
+import { drawCave, drawMarker, drawNumber, FONT, GOLD, pictureOf, sizeOf, whenLoaded, write, writeRound } from './symbols.js';
 
 const LABELS_FROM = 0.85;         // scale
+const ISLAND = 46;                // screen px around the outermost symbol of a place apart
+const SMALLEST = 60;              // screen px, its least radius while it has its full size
+// Zoomed out further than this, it shrinks with the map. In times the scale that shows the whole
+// map; a phone shows that so small that it needs another one. Both were found by trying, which
+// is easy: open the page with ?ring to see the zoom, and with ?ring=2 to use another limit.
+const ring = new URLSearchParams(location.search).get('ring');
+const PHONE = 600;                // screen px, the shorter side of the map
+const ringFrom = () => Number(ring) || (Math.min(map.width, map.height) < PHONE ? 6 : 3);
+const BAND = 26;                  // around that, for the name
+const NAME = { font: '600 15px', color: '#ecd08a', spacing: 2.5 };
+const REMARK = { font: 'italic 13px', color: '#d9c594', spacing: 0.8, below: true };
 const HIT = 19;                   // screen px from the middle of a symbol
 const JUMP = 400;                 // map px; further than this the player has been carried, not walked
 const WALK_TIME = 700;            // ms
@@ -61,6 +72,7 @@ function draw(ctx) {
     things = arrange(visibleMarkers(), scale).sort((a, b) => rank(a) - rank(b));
     arranged = stepOf(scale);
   }
+  drawApart(ctx);
   const labels = [];
   for (const thing of things) {
     const [x, y] = map.toScreen(thing.px, thing.py), [{ mk, cave }] = thing.items;
@@ -90,6 +102,41 @@ function drawLabels(ctx, labels) {
     write(ctx, text, x, y, { font: '11px', color: found ? '#a0c8a5' : '#e6dfcd', edge: 3 });
   }
   ctx.restore();
+}
+
+/**
+ * An island in the sea for a place that the world map does not show, so that its symbols do not
+ * float there: a dark disc, and around it a band with the name, like the edge of a coin.
+ */
+function drawApart(ctx) {
+  const scale = Math.max(map.scale, map.whole * ringFrom()), shrunk = map.scale / scale;
+  for (const { name, master, px, py, r } of data.apart) {
+    const disc = Math.max(r * scale + ISLAND, SMALLEST), middle = disc + BAND / 2;
+    if (master !== view.layer || !things.some((t) => Math.hypot(t.px - px, t.py - py) <= disc / scale)) continue;
+    const circle = (radius, width, style) => {
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = style;
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.translate(...map.toScreen(px, py));
+    ctx.scale(shrunk, shrunk);
+    ctx.beginPath();
+    ctx.arc(0, 0, disc, 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(14,12,8,.62)';
+    ctx.fill();
+    circle(middle, BAND, 'rgba(20,17,11,.93)');
+    circle(disc, 1.5, GOLD);
+    circle(disc + BAND, 1.5, GOLD);
+    writeRound(ctx, name.toUpperCase(), middle, NAME);
+    writeRound(ctx, 'not on the world map', middle, REMARK);
+    ctx.restore();
+  }
+  if (ring !== null) {
+    write(ctx, `zoom ${(map.scale / map.whole).toFixed(2)}, ring ${ringFrom()}`, map.width / 2, 20, { font: '600 15px', color: '#ecd08a', edge: 5 });
+  }
 }
 
 /** The chosen map fragment shows the area it uncovers. */

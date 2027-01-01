@@ -5,6 +5,7 @@ export const data = {
   markers: [],
   byId: new Map(),
   dungeons: {},             // key -> entrance
+  apart: [],                // places that are not really on the map: { name, master, px, py, r }
   symbols: {},              // number of a map symbol of the game -> { file }
   tiles: null,              // tiles/manifest.json
   saves: [],                // every save file the server found

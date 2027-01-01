@@ -4,9 +4,8 @@ import os
 import struct
 from typing import NamedTuple
 
-from Crypto.Cipher import AES
-
 from . import containers
+from .cipher import aes_cbc
 from .layouts import LAYOUTS
 
 REGULATION_KEY = bytes.fromhex("99bffc366a6bc8c6f5827d093602d676c42892a01c207fb024d3af4e493fef99")
@@ -39,7 +38,7 @@ def load_tables(game_dir):
     with open(os.path.join(game_dir, "regulation.bin"), "rb") as f:
         start = f.read(16)
         data = f.read()
-    plain = AES.new(REGULATION_KEY, AES.MODE_CBC, start).decrypt(data[:len(data) // 16 * 16])
+    plain = aes_cbc(REGULATION_KEY, start, data[:len(data) // 16 * 16])
     return Tables({name[:-len(".param")]: content for name, content in containers.bundle(plain).items()
                    if name.endswith(".param")})
 

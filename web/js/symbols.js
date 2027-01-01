@@ -5,7 +5,8 @@ import { markersOf } from './arrange.js';
 
 // Pictures are kept by the browser for a day; raise this when one is redrawn under the same name.
 const ICON_REV = 6;
-const DONE = '#6fcf7a', GOLD = '#d8b45a', INK = '#14110c';
+const DONE = '#6fcf7a', INK = '#14110c';
+export const GOLD = '#d8b45a';
 export const FONT = 'system-ui, "Segoe UI", sans-serif';
 
 export const iconUrl = (file) => `icons/${file.includes('/') ? file : `categories/${file}`}?v=${ICON_REV}`;
@@ -93,6 +94,26 @@ export function write(ctx, text, x, y, { font, color, edge = 0 }) {
   }
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
+}
+
+const CARVED = 'Georgia, "Noto Serif", "Times New Roman", serif';
+
+/** Writes along a circle around 0, 0: over the top, or `below`, along the bottom and still upright. */
+export function writeRound(ctx, text, radius, { font, color, spacing, below = false }) {
+  const turn = below ? -1 : 1, letters = [...text];
+  ctx.font = `${font} ${CARVED}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  const widths = letters.map((letter) => ctx.measureText(letter).width + spacing);
+  let at = -widths.reduce((sum, width) => sum + width, 0) / 2;
+  letters.forEach((letter, i) => {
+    ctx.save();
+    ctx.rotate(turn * (at + widths[i] / 2) / radius);
+    ctx.fillText(letter, 0, -turn * radius);
+    ctx.restore();
+    at += widths[i];
+  });
 }
 
 export const sizeOf = (m, scale) => CATS[m.cat].size * (scale > 1.6 ? 1.3 : 1);

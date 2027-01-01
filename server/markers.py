@@ -8,9 +8,12 @@ MINOR_DUNGEON = re.compile(r"m(3[012]|4[0-3])_")
 INTERIOR_ID = re.compile(r"\d{8}")
 SAME_STOP = 100             # metres; real stops are further apart, variants of one are not
 DOOR_REACH = 400
+LONELY = 400                # an unnamed landmark with nothing this near marks nothing
 FROM_PICKUP = ("name", "master", "px", "py", "h", "map", "text")
 PLACES = ("poi", "region", "landmark")
 
+# Places the game keeps off its world map. Their position is only a formality, in the open sea.
+APART = {"m11_10_00": "Roundtable Hold"}
 # Larger places without map art of their own, and the grace that marks the way in.
 WAY_IN = {"m18_00_00": "Stranded Graveyard", "m35_00_00": "Underground Roadside", "m39_20_00": "Ruin-Strewn Precipice"}
 
@@ -49,19 +52,40 @@ def names_of(m):
 
 def place_fragments(markers, items):
     """A fragment row only knows the area it reveals, so its marker lands in the middle of
-    that. When the pickup itself is among the items (same flag), take its name and position;
-    else say that it is a centre, not a place."""
+    that. The pickup itself is among the items (same flag) and gives the name and position. A
+    row without one is a leftover in the game's table, nothing one could find: left out."""
     pickups, used, out = {item["flag"]: item for item in items if item.get("flag")}, set(), []
     for m in markers:
         if m["cat"] == "fragment":
             item = pickups.get(m.get("flag"))
-            if item:
-                used.add(item["id"])
-                m = {k: v for k, v in m.items() if k not in FROM_PICKUP} | {k: item[k] for k in FROM_PICKUP if k in item}
-            else:
-                m = {**m, "centre": True}
+            if not item:
+                continue
+            used.add(item["id"])
+            m = {k: v for k, v in m.items() if k not in FROM_PICKUP} | {k: item[k] for k in FROM_PICKUP if k in item}
         out.append(m)
     return out + [item for item in items if item["id"] not in used]
+
+
+def without_lonely(markers):
+    """Leaves out unnamed landmarks far away from everything, such as one in the clouds."""
+    real = [m for m in markers if m["cat"] != "landmark"]
+    return [m for m in markers if m["cat"] != "landmark"
+            or any(o["master"] == m["master"] and distance(o, m) < LONELY for o in real)]
+
+
+def places_apart(markers):
+    """What is not really on the map, with a circle around all that is in it, for the page to
+    draw. -> [{name, master, px, py, r}]"""
+    out = []
+    for key, name in APART.items():
+        inside = [m for m in markers if block(m) == key]
+        if not inside:
+            continue
+        master = max((m["master"] for m in inside), key=[m["master"] for m in inside].count)
+        inside = [m for m in inside if m["master"] == master]
+        middle = {axis: (min(m[axis] for m in inside) + max(m[axis] for m in inside)) / 2 for axis in ("px", "py")}
+        out.append({"name": name, "master": master, **middle, "r": max(distance(m, middle) for m in inside)})
+    return out
 
 
 def is_ray(m):
@@ -190,9 +214,9 @@ def assemble(world, items, characters=None, states=()):
     people, links = merge_characters([m for m in more if m["cat"] == "npc"],
                                      [m for m in placed if m["cat"] in ("boss", "invader")],
                                      lambda name: first_name.get(name, name))
-    markers = [{**m, **links.get(m["id"], {})} for m in placed] + people
+    markers = without_lonely([{**m, **links.get(m["id"], {})} for m in placed] + people)
     graces = [m for m in markers if m["cat"] == "grace"]
     for m in markers:
-        if m["cat"] != "grace" and not m.get("centre") and (near := nearest_grace(m, graces)):
+        if m["cat"] != "grace" and (near := nearest_grace(m, graces)):
             m["near"] = near
     return markers, *find_dungeons(markers)
